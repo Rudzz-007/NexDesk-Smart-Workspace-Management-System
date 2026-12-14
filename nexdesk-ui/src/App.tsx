@@ -1,5 +1,6 @@
 import './index.css';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { useLocation, BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { RequireAuth } from '@/components/router/RequireAuth';
 
@@ -25,11 +26,28 @@ import CitiesPage            from '@/pages/CitiesPage';
 
 import { GoogleOAuthProvider } from '@react-oauth/google';
 
+function ScrollToTop() {
+  const { key } = useLocation();
+
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [key]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ''}>
       <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Routes>
 
           {/* ── Auth routes (no NavBar/Footer) ────────────── */}

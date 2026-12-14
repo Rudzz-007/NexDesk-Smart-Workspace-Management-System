@@ -86,9 +86,6 @@ export default function SpaceDetailPage() {
 
   /* ── Fetch desks & resolve current desk ── */
   useEffect(() => {
-    // Wrap in setTimeout to ensure React Router doesn't override the scroll
-    setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 10);
-    
     let mounted = true;
     setLoadingDesk(true);setBookedRecord(null);setCheckinToken(null);setOffline(false);
 
@@ -134,11 +131,6 @@ export default function SpaceDetailPage() {
     loadDeskData();
     return () => { mounted = false; };
   }, [id, user, bookingId]);
-
-  useEffect(()=>{
-    if (bookedRecord && !loadingDesk) document.getElementById('reservation')?.scrollIntoView({block:'center'})
-  },[bookedRecord,loadingDesk])
-
 
   /* ── Auto-release countdown timer ── */
   useEffect(() => {
@@ -304,6 +296,102 @@ export default function SpaceDetailPage() {
     <div className="bg-[#f8fafc] min-h-screen py-8">
       <div className="container-nd">
         
+            {bookedRecord && (
+              <div id="reservation" role="status" className="mb-6 animate-fade-in-up bg-gradient-to-br from-[#eff6ff] to-[#f0fdf4] rounded-2xl border-2 border-[#bfdbfe] p-6 shadow-md">
+                <div className="flex items-center gap-2 text-[#1d4ed8] font-bold text-lg mb-2">
+                  <CheckCircle2 size={22} className="text-[#16a34a]" />
+                  <span>{bookedRecord.status==='confirmed'?'Booking confirmed':bookedRecord.status.replace('_',' ')} · #{bookedRecord.id}</span>
+                </div>
+                <p className="my-3 text-sm">{bookedRecord.start_time.slice(0,10)} · {bookedRecord.start_time.slice(11,16)} – {bookedRecord.end_time.slice(11,16)} IST · ₹{bookedRecord.final_price.toFixed(2)}</p>
+                <Link to="/dashboard/bookings" className="text-blue-700 underline">My bookings</Link>
+                {bookedRecord.status==='confirmed' && <p className="my-3">Check in within 30 minutes of your start time.</p>}
+                {bookedRecord.status!=='confirmed' ? <p>{verifyMessage}</p> : !checkinToken ? (
+                  <div className="pt-2">
+                    <Button
+                      size="lg"
+                      leftIcon={<QrCode size={18} />}
+                      onClick={handleGenerateCheckin}
+                      loading={checkinLoading}
+                    >
+                      Generate Check-in Code
+                    </Button>
+                    {checkinError && (
+                      <p className="text-xs text-[#dc2626] mt-2">{checkinError}</p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-xl border border-[#cbd5e1] p-5 mt-4 space-y-4">
+                    <div className="flex flex-col sm:flex-row items-center gap-6">
+                      <QRCodeSVG value={checkinToken} marginSize={4} size={160}/>
+                      <div className="flex-1 text-center sm:text-left">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
+                          Secure QR Token
+                        </p>
+                        <p className="text-base font-mono font-bold text-[#0f172a] mt-1 break-all bg-[#f1f5f9] px-3 py-2 rounded-lg border border-[#e2e8f0]">
+                          {checkinToken}
+                        </p>
+
+                        {/* Live Auto-Release Countdown Timer */}
+                        <div className="mt-4">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-[#334155]">
+                            <Clock size={16} className="text-[#3b82f6]" />
+                            <span>Time left:</span>
+                            <span className={[
+                              'font-mono px-2 py-0.5 rounded font-bold',
+                              (countdownSeconds ?? 0) <= 10
+                                ? 'bg-[#fee2e2] text-[#dc2626] animate-pulse'
+                                : 'bg-[#eff6ff] text-[#2563eb]'
+                            ].join(' ')}>
+                              {countdownSeconds ?? 0}s remaining
+                            </span>
+                          </div>
+                          {(countdownSeconds ?? 0) <= 10 && (countdownSeconds ?? 0) > 0 && (
+                            <p className="text-xs text-[#dc2626] font-medium mt-1">
+                              Check-in closes soon.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Verification / Kiosk Test Action */}
+                    <div className="pt-4 border-t border-[#e2e8f0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold text-[#475569]">
+                          Self check-in
+                        </p>
+                        <p className="text-xs text-[#94a3b8]">
+                          Confirm when you arrive at your desk.
+                        </p>
+                      </div>
+                      <Button
+                        size="md"
+                        variant="secondary"
+                        onClick={handleVerifyKiosk}
+                        loading={verifyLoading}
+                      >
+                        Confirm check-in
+                      </Button>
+                    </div>
+
+                    {/* Verification Outcome Message */}
+                    {verifyStatus && (
+                      <div className={[
+                        'p-3.5 rounded-xl border text-sm font-medium flex items-center gap-2.5',
+                        verifyStatus === 'success' ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#16a34a]' :
+                        verifyStatus === 'expired' ? 'bg-[#fee2e2] border-[#fecaca] text-[#dc2626]' :
+                        'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
+                      ].join(' ')}>
+                        {verifyStatus === 'success' && <CheckCircle2 size={18} />}
+                        {verifyStatus === 'expired' && <AlertTriangle size={18} />}
+                        {verifyStatus === 'error'   && <AlertCircle size={18} />}
+                        <span>{verifyMessage}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
         {/* Back navigation */}
         <Link
           to="/browse"
@@ -412,105 +500,7 @@ export default function SpaceDetailPage() {
               <p className="text-sm text-slate-500">Photos illustrate the type of workspace. Check the amenities listed for this desk.</p>
             </div>
 
-            {/* ════════════════════════════════════════════════════════════════
-                4. CHECK-IN PANEL (Shown AFTER successful booking)
-            ════════════════════════════════════════════════════════════════ */}
-            {bookedRecord && (
-              <div id="reservation" role="status" className="animate-fade-in-up bg-gradient-to-br from-[#eff6ff] to-[#f0fdf4] rounded-2xl border-2 border-[#bfdbfe] p-6 shadow-md">
-                <div className="flex items-center gap-2 text-[#1d4ed8] font-bold text-lg mb-2">
-                  <CheckCircle2 size={22} className="text-[#16a34a]" />
-                  <span>{bookedRecord.status==='confirmed'?'Booking confirmed':bookedRecord.status.replace('_',' ')} · #{bookedRecord.id}</span>
-                </div>
-                <p className="my-3 text-sm">{bookedRecord.start_time.slice(0,10)} · {bookedRecord.start_time.slice(11,16)} – {bookedRecord.end_time.slice(11,16)} IST · ₹{bookedRecord.final_price.toFixed(2)}</p>
-                <Link to="/dashboard/bookings" className="text-blue-700 underline">My bookings</Link>
-                {bookedRecord.status==='confirmed' && <p className="my-3">Check in within 30 minutes of your start time.</p>}
-                {bookedRecord.status!=='confirmed' ? <p>{verifyMessage}</p> : !checkinToken ? (
-                  <div className="pt-2">
-                    <Button
-                      size="lg"
-                      leftIcon={<QrCode size={18} />}
-                      onClick={handleGenerateCheckin}
-                      loading={checkinLoading}
-                    >
-                      Generate Check-in Code
-                    </Button>
-                    {checkinError && (
-                      <p className="text-xs text-[#dc2626] mt-2">{checkinError}</p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="bg-white rounded-xl border border-[#cbd5e1] p-5 mt-4 space-y-4">
-                    <div className="flex flex-col sm:flex-row items-center gap-6">
-                      <QRCodeSVG value={checkinToken} marginSize={4} size={160}/>
-                      <div className="flex-1 text-center sm:text-left">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
-                          Secure QR Token
-                        </p>
-                        <p className="text-base font-mono font-bold text-[#0f172a] mt-1 break-all bg-[#f1f5f9] px-3 py-2 rounded-lg border border-[#e2e8f0]">
-                          {checkinToken}
-                        </p>
-                        
-                        {/* Live Auto-Release Countdown Timer */}
-                        <div className="mt-4">
-                          <div className="flex items-center gap-2 text-sm font-semibold text-[#334155]">
-                            <Clock size={16} className="text-[#3b82f6]" />
-                            <span>Time left:</span>
-                            <span className={[
-                              'font-mono px-2 py-0.5 rounded font-bold',
-                              (countdownSeconds ?? 0) <= 10
-                                ? 'bg-[#fee2e2] text-[#dc2626] animate-pulse'
-                                : 'bg-[#eff6ff] text-[#2563eb]'
-                            ].join(' ')}>
-                              {countdownSeconds ?? 0}s remaining
-                            </span>
-                          </div>
-                          {(countdownSeconds ?? 0) <= 10 && (countdownSeconds ?? 0) > 0 && (
-                            <p className="text-xs text-[#dc2626] font-medium mt-1">
-                              Check-in closes soon.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* Verification / Kiosk Test Action */}
-                    <div className="pt-4 border-t border-[#e2e8f0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-semibold text-[#475569]">
-                          Self check-in
-                        </p>
-                        <p className="text-xs text-[#94a3b8]">
-                          Confirm when you arrive at your desk.
-                        </p>
-                      </div>
-                      <Button
-                        size="md"
-                        variant="secondary"
-                        onClick={handleVerifyKiosk}
-                        loading={verifyLoading}
-                      >
-                        Confirm check-in
-                      </Button>
-                    </div>
-
-                    {/* Verification Outcome Message */}
-                    {verifyStatus && (
-                      <div className={[
-                        'p-3.5 rounded-xl border text-sm font-medium flex items-center gap-2.5',
-                        verifyStatus === 'success' ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#16a34a]' :
-                        verifyStatus === 'expired' ? 'bg-[#fee2e2] border-[#fecaca] text-[#dc2626]' :
-                        'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
-                      ].join(' ')}>
-                        {verifyStatus === 'success' && <CheckCircle2 size={18} />}
-                        {verifyStatus === 'expired' && <AlertTriangle size={18} />}
-                        {verifyStatus === 'error'   && <AlertCircle size={18} />}
-                        <span>{verifyMessage}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* ── RIGHT COLUMN: Sticky Booking Card (Desktop & Mobile) ── */}
