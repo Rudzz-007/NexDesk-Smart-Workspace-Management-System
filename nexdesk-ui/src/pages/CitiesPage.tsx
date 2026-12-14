@@ -1,3 +1,4 @@
+import { API, photos } from '@/client';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Building2, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react';
@@ -17,92 +18,79 @@ const CITIES_INFO: CityInfo[] = [
   {
     name: 'Bangalore',
     region: 'Karnataka • Silicon Valley of India',
-    image: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=600&auto=format&fit=crop',
+    image: photos[2],
     description: 'Prime tech parks & startup hubs across Koramangala, HSR Layout, and Outer Ring Road.',
   },
   {
     name: 'Mumbai',
     region: 'Maharashtra • Financial Capital',
-    image: 'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?w=600&auto=format&fit=crop',
+    image: photos[0],
     description: 'Executive workspaces across BKC, Lower Parel, Powai, and Andheri tech corridors.',
   },
   {
     name: 'Delhi NCR',
     region: 'National Capital Region',
-    image: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=600&auto=format&fit=crop',
+    image: photos[1],
     description: 'Corporate suites across Gurgaon Cyber City, Noida Sector 62, and South Delhi.',
   },
   {
     name: 'Hyderabad',
     region: 'Telangana • HITEC City Corridor',
-    image: 'https://images.unsplash.com/photo-1626014903706-5382b451c861?w=600&auto=format&fit=crop',
+    image: photos[5],
     description: 'Modern hot desks across HITEC City, Gachibowli, and Jubilee Hills IT districts.',
   },
   {
     name: 'Pune',
     region: 'Maharashtra • Oxford of the East',
-    image: 'https://images.unsplash.com/photo-1573164713988-8665fc963095?w=600&auto=format&fit=crop',
+    image: photos[3],
     description: 'Vibrant coworking environments in Hinjewadi, Baner, Viman Nagar, and Kalyani Nagar.',
   },
   {
     name: 'Chennai',
     region: 'Tamil Nadu • SaaS Capital',
-    image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=600&auto=format&fit=crop',
+    image: photos[4],
     description: 'High-speed workspaces along OMR IT Corridor, Guindy, and T. Nagar.',
   },
   {
     name: 'Kolkata',
     region: 'West Bengal • Cultural & Tech Hub',
-    image: 'https://images.unsplash.com/photo-1558431382-27e303142255?w=600&auto=format&fit=crop',
+    image: photos[2],
     description: 'Collaborative workspaces across Salt Lake Sector V and New Town tech corridors.',
   },
   {
     name: 'Ahmedabad',
     region: 'Gujarat • GIFT City & Commerce Corridor',
-    image: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop',
+    image: photos[0],
     description: 'Emerging financial & corporate centers across SG Highway and Satellite.',
   },
   {
     name: 'Jaipur',
     region: 'Rajasthan • Pink City Corridor',
-    image: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?w=600&auto=format&fit=crop',
+    image: photos[1],
     description: 'Creative and entrepreneurial workspaces across Malviya Nagar and C-Scheme.',
   },
   {
     name: 'Kochi',
     region: 'Kerala • SmartCity & Infopark',
-    image: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=600&auto=format&fit=crop',
+    image: photos[5],
     description: 'Tech hubs overlooking waterways and IT campuses in Kakkanad.',
   },
   {
     name: 'Chandigarh',
     region: 'Punjab & Haryana • IT Park Corridor',
-    image: 'https://images.unsplash.com/photo-1588096344356-55998a1a36ac?w=600&auto=format&fit=crop',
+    image: photos[3],
     description: 'Structured, planned workspace environments in Rajiv Gandhi Chandigarh IT Park.',
   },
   {
     name: 'Indore',
     region: 'Madhya Pradesh • Super Corridor Hub',
-    image: 'https://images.unsplash.com/photo-1616886283031-3de7764dca67?w=600&auto=format&fit=crop',
+    image: photos[4],
     description: 'Fast-growing commercial centers across Vijay Nagar and Super Corridor.',
   },
 ];
 
 /* ─── High-quality fallback desks for unauthenticated / demo mode matching BrowsePage ──── */
-const FALLBACK_DESKS: DeskData[] = [
-  { id: 1, desk_id: 'DESK-BLR-01', location: 'Koramangala, Bangalore', base_price: 149, amenities: 'WiFi,Monitor,Coffee,AC', is_active: 'available' },
-  { id: 2, desk_id: 'DESK-BLR-02', location: 'Indiranagar, Bangalore', base_price: 189, amenities: 'WiFi,Standing Desk,Monitor,Power', is_active: 'available' },
-  { id: 3, desk_id: 'DESK-MUM-01', location: 'BKC, Mumbai', base_price: 249, amenities: 'WiFi,Standing Desk,Locker,Coffee', is_active: 'available' },
-  { id: 4, desk_id: 'DESK-MUM-02', location: 'Lower Parel, Mumbai', base_price: 219, amenities: 'WiFi,Printer,Lounge,AC', is_active: 'available' },
-  { id: 5, desk_id: 'DESK-DEL-01', location: 'Connaught Place, Delhi NCR', base_price: 159, amenities: 'WiFi,Printer,Coffee,Power', is_active: 'available' },
-  { id: 6, desk_id: 'DESK-DEL-02', location: 'Cyber Hub, Delhi NCR', base_price: 199, amenities: 'WiFi,Monitor,Standing Desk,Locker', is_active: 'available' },
-  { id: 7, desk_id: 'DESK-HYD-01', location: 'HITEC City, Hyderabad', base_price: 129, amenities: 'WiFi,Monitor,AC,Coffee', is_active: 'available' },
-  { id: 8, desk_id: 'DESK-HYD-02', location: 'Gachibowli, Hyderabad', base_price: 139, amenities: 'WiFi,Power,Lounge', is_active: 'available' },
-  { id: 9, desk_id: 'DESK-PUN-01', location: 'Hinjewadi, Pune', base_price: 109, amenities: 'WiFi,Coffee,Lounge,AC', is_active: 'available' },
-  { id: 10, desk_id: 'DESK-CHE-01', location: 'OMR, Chennai', base_price: 119, amenities: 'WiFi,Monitor,Power,Printer', is_active: 'available' },
-  { id: 11, desk_id: 'DESK-BLR-03', location: 'Whitefield, Bangalore', base_price: 139, amenities: 'WiFi,Monitor,Power', is_active: 'available' },
-  { id: 12, desk_id: 'DESK-MUM-03', location: 'Andheri East, Mumbai', base_price: 179, amenities: 'WiFi,AC,Coffee,Locker', is_active: 'available' },
-];
+
 
 export default function CitiesPage() {
   const navigate = useNavigate();
@@ -116,17 +104,17 @@ export default function CitiesPage() {
       headers['Authorization'] = `Bearer ${user.access_token}`;
     }
 
-    fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/desks/`, { headers })
+    fetch(`${API}/desks/`, { headers })
       .then(async r => {
         if (r.ok) {
           const data = await r.json();
           const list: DeskData[] = Array.isArray(data) ? data : (data.desks ?? []);
           setRawDesks(list);
         } else {
-          setRawDesks(FALLBACK_DESKS);
+          setRawDesks([]);
         }
       })
-      .catch(() => setRawDesks(FALLBACK_DESKS))
+      .catch(() => setRawDesks([]))
       .finally(() => setLoading(false));
   }, [user?.access_token]);
 
@@ -157,7 +145,7 @@ export default function CitiesPage() {
             NexDesk is available <span className="text-[#3b82f6]">across India</span>
           </h1>
           <p className="text-base sm:text-lg text-[#64748b] mt-4 max-w-2xl mx-auto font-medium">
-            Explore verified hot desks across prime tech corridors, business districts, and emerging startup hubs. Real-time availability, dynamic pricing, and instant QR check-in.
+            Explore hot desks across prime tech corridors, business districts, and emerging startup hubs. Real-time availability, dynamic pricing, and instant QR check-in.
           </p>
         </div>
       </section>
@@ -171,7 +159,7 @@ export default function CitiesPage() {
           </div>
           <div className="flex items-center gap-2 text-xs font-semibold text-[#64748b]">
             <ShieldCheck size={16} className="text-[#22c55e]" />
-            All spaces verified & backed by 30-min auto-release watchdog
+            Check in within 30 minutes of your start time
           </div>
         </div>
 
@@ -199,7 +187,7 @@ export default function CitiesPage() {
                   <div className="relative h-48 w-full overflow-hidden bg-slate-100">
                     <img
                       src={city.image}
-                      alt={`${city.name} workspace`}
+                      alt="" loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />

@@ -1,3 +1,4 @@
+import { API, responseData, redirectPath } from '@/client';
 import React, { useState, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -11,9 +12,13 @@ import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 export default function SignupPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [google, setGoogle] = useState(false)
+  React.useEffect(() => {
+    if (import.meta.env.VITE_GOOGLE_CLIENT_ID) fetch(API+'/auth/providers').then(responseData).then(data=>setGoogle(!!data.google)).catch(()=>setGoogle(false))
+  }, [])
   const { login } = useAuth();
 
-  const redirectUrl = searchParams.get('redirect') || '/browse';
+  const redirectUrl = redirectPath(searchParams.get('redirect'));
 
   /* ── Form state ── */
   const [name, setName] = useState('');
@@ -84,7 +89,7 @@ export default function SignupPage() {
     return valid;
   };
 
-  /* ── Submit POST /auth/signup (expects email, password, role as QUERY PARAMS) ── */
+  /* ── Submit POST /auth/signup ── */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -100,17 +105,17 @@ export default function SignupPage() {
       const queryParams = new URLSearchParams({
         email: email.trim(),
         password: password,
-        role: 'employee',
       });
       if (name.trim()) queryParams.append('full_name', name.trim());
       if (companyName.trim()) queryParams.append('company_name', companyName.trim());
       if (usageType) queryParams.append('usage_type', usageType);
 
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/signup?${queryParams.toString()}`, {
+      const res = await fetch(`${API}/auth/signup`, {
+        headers: {"Content-Type":"application/json"}, body: JSON.stringify(Object.fromEntries(queryParams)),
         method: 'POST',
       });
 
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.status === 201 || res.ok) {
         // Automatically log user in via POST /auth/login
@@ -118,7 +123,7 @@ export default function SignupPage() {
         loginData.append('username', email.trim());
         loginData.append('password', password);
 
-        const loginRes = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/login`, {
+        const loginRes = await fetch(`${API}/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: loginData.toString(),
@@ -128,7 +133,7 @@ export default function SignupPage() {
           const tokenData = await loginRes.json();
           login({
             email: email.trim(),
-            role: tokenData.role || 'employee',
+            full_name: tokenData.full_name, role: tokenData.role || 'employee',
             access_token: tokenData.access_token,
           });
           navigate(redirectUrl);
@@ -168,7 +173,7 @@ export default function SignupPage() {
     setGeneralError(null);
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/google`, {
+      const res = await fetch(`${API}/auth/google`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -176,16 +181,15 @@ export default function SignupPage() {
         body: JSON.stringify({ id_token: credentialResponse.credential }),
       });
 
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
         // Decode JWT payload partially to get email for context
-        const payloadStr = atob(credentialResponse.credential.split('.')[1]);
-        const payload = JSON.parse(payloadStr);
+
         
         login({
-          email: payload.email || 'Google User',
-          role: data.role || 'employee',
+          email: data.email,
+          full_name: data.full_name, role: data.role || 'employee',
           access_token: data.access_token,
         });
         navigate(data.role === 'admin' ? '/admin' : redirectUrl);
@@ -448,7 +452,7 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        {/* Divider */}
+        {google && <>
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-[#e2e8f0]" />
@@ -471,6 +475,7 @@ export default function SignupPage() {
           />
         </div>
 
+        </>}
         {/* Link to Login */}
         <div className="text-center text-sm text-[#64748b]">
           Already have a NexDesk account?{' '}

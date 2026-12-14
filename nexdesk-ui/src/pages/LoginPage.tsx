@@ -1,3 +1,4 @@
+import { API, responseData, redirectPath } from '@/client';
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogIn, Mail, Lock, Eye, EyeOff, AlertCircle, Building2, ArrowRight } from 'lucide-react';
@@ -9,9 +10,17 @@ import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [recovery,setRecovery]=useState(false)
+  const [google, setGoogle] = useState(false)
+  React.useEffect(() => {
+    fetch(API+'/auth/providers').then(responseData).then(data=>{
+      setGoogle(!!import.meta.env.VITE_GOOGLE_CLIENT_ID && !!data.google)
+      setRecovery(!!data.recovery)
+    }).catch(()=>setGoogle(false))
+  }, [])
   const { login } = useAuth();
 
-  const redirectUrl = searchParams.get('redirect') || '/browse';
+  const redirectUrl = redirectPath(searchParams.get('redirect'));
 
   /* ── Form state ── */
   const [email, setEmail] = useState('');
@@ -70,7 +79,7 @@ export default function LoginPage() {
       formData.append('username', email.trim());
       formData.append('password', password);
 
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/login`, {
+      const res = await fetch(`${API}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -78,13 +87,13 @@ export default function LoginPage() {
         body: formData.toString(),
       });
 
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
         // Store session in AuthContext
         login({
           email: email.trim(),
-          role: data.role || 'employee',
+          full_name: data.full_name, role: data.role || 'employee',
           access_token: data.access_token,
         });
         // Redirect user
@@ -119,7 +128,7 @@ export default function LoginPage() {
     setGeneralError(null);
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/google`, {
+      const res = await fetch(`${API}/auth/google`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -127,16 +136,15 @@ export default function LoginPage() {
         body: JSON.stringify({ id_token: credentialResponse.credential }),
       });
 
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
         // Decode JWT payload partially to get email for context (or let backend return it, but since backend doesn't return email, we'll just set it to 'Google User' or decode it client-side)
-        const payloadStr = atob(credentialResponse.credential.split('.')[1]);
-        const payload = JSON.parse(payloadStr);
+
         
         login({
-          email: payload.email || 'Google User',
-          role: data.role || 'employee',
+          email: data.email,
+          full_name: data.full_name, role: data.role || 'employee',
           access_token: data.access_token,
         });
         navigate(data.role === 'admin' ? '/admin' : redirectUrl);
@@ -155,21 +163,43 @@ export default function LoginPage() {
     setForgotLoading(true);
     setForgotStatus(null);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/auth/forgot-password`, {
+      const res = await fetch(`${API}/auth/forgot-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ email: forgotEmail.trim() }),
       });
-      const data = await res.json();
-      setForgotStatus(data.message || 'If an account exists with this email, a reset link has been sent.');
+      const data = await responseData(res);
+      setForgotStatus(data.detail || data.message || 'If an account exists with this email, a reset link has been sent.');
     } catch (err) {
       setForgotStatus('An error occurred. Please try again.');
     } finally {
       setForgotLoading(false);
     }
   };
+
+  const resetToken = new URLSearchParams(window.location.hash.slice(1)).get('reset')
+  if (resetToken) return <form className="mx-auto max-w-sm my-20 p-6 rounded-2xl border border-slate-200 space-y-5" onSubmit={async e=>{
+    e.preventDefault()
+    setForgotLoading(true)
+    try {
+      const res = await fetch(API+'/auth/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:resetToken,password})})
+      const result = await responseData(res)
+      if(res.ok){
+        setPassword('')
+        navigate('/login',{replace:true})
+        setGeneralError(result.message)
+      } else setGeneralError(result.detail)
+    } catch { setGeneralError('Connection failed. Please try again.') }
+    finally { setForgotLoading(false) }
+  }}>
+    <h1 className="text-xl font-bold">Reset your password</h1>
+    <label>New password<input className="w-full p-3 border rounded-xl" type="password" autoComplete="new-password" minLength={6} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+    <p role="status">{generalError}</p>
+    <Button type="submit" loading={forgotLoading}>Save password</Button>
+    <Link className="block" to="/login">Back to login</Link>
+  </form>
 
   return (
     <div className="min-h-[85vh] flex flex-col items-center justify-center py-12 px-4 bg-[#f8fafc]">
@@ -240,13 +270,13 @@ export default function LoginPage() {
               <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-[#475569]">
                 Password
               </label>
-              <button
+              {recovery && <button
                 type="button"
                 onClick={() => setForgotModalOpen(true)}
                 className="text-xs font-medium text-[#3b82f6] hover:underline cursor-pointer"
               >
                 Forgot password?
-              </button>
+              </button>}
             </div>
             <div className="relative">
               <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8]" />
@@ -297,7 +327,7 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        {/* Divider */}
+        {google && <>
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-[#e2e8f0]" />
@@ -320,6 +350,7 @@ export default function LoginPage() {
           />
         </div>
 
+        </>}
         {/* Link to Signup */}
         <div className="text-center text-sm text-[#64748b]">
           Don't have a NexDesk account?{' '}

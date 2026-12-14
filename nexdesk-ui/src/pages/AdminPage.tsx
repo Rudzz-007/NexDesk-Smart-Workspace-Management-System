@@ -1,3 +1,4 @@
+import { API, responseData, day } from '@/client';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -21,9 +22,9 @@ interface AnalyticsSummary {
 
 interface DeskItem {
   desk_id: string;
-  name: string;
+  location: string;
   city: string;
-  price: number;
+  base_price: number;
   amenities: string;
   verified?: boolean;
 }
@@ -47,7 +48,7 @@ export default function AdminPage() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   /* ── State: Pricing Override Panel ── */
-  const [overrideZone, setOverrideZone] = useState('Bangalore-TechHub');
+  const [overrideZone, setOverrideZone] = useState('Bangalore');
   const [overrideMultiplier, setOverrideMultiplier] = useState(1.25);
   const [overrideLoading, setOverrideLoading] = useState(false);
   const [overrideMessage, setOverrideMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -76,9 +77,9 @@ export default function AdminPage() {
   const fetchAnalytics = async () => {
     setAnalyticsLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/analytics/summary`, { headers: authHeaders });
+      const res = await fetch(`${API}/analytics/summary`, { headers: authHeaders });
       if (res.ok) {
-        const data = await res.json();
+        const data = await responseData(res);
         setAnalytics(data);
       }
     } catch (err) {
@@ -91,9 +92,9 @@ export default function AdminPage() {
   const fetchDesks = async () => {
     setDesksLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/desks/`, { headers: authHeaders });
+      const res = await fetch(`${API}/desks/`, { headers: authHeaders });
       if (res.ok) {
-        const data = await res.json();
+        const data = await responseData(res);
         // Remember { total, desks } wrapper
         if (data && Array.isArray(data.desks)) {
           setDesks(data.desks);
@@ -111,9 +112,9 @@ export default function AdminPage() {
   const fetchBookings = async () => {
     setBookingsLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/bookings/me`, { headers: authHeaders });
+      const res = await fetch(`${API}/admin/bookings`, { headers: authHeaders });
       if (res.ok) {
-        const data = await res.json();
+        const data = await responseData(res);
         setBookings(Array.isArray(data) ? data : []);
       }
     } catch (err) {
@@ -127,9 +128,9 @@ export default function AdminPage() {
     setUsersLoading(true);
     setUserRoleError(null);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/admin/users`, { headers: authHeaders });
+      const res = await fetch(`${API}/admin/users`, { headers: authHeaders });
       if (res.ok) {
-        const data = await res.json();
+        const data = await responseData(res);
         setUsersList(Array.isArray(data) ? data : []);
       }
     } catch (err) {
@@ -157,13 +158,14 @@ export default function AdminPage() {
         zone_identifier: overrideZone,
         surge_multiplier: overrideMultiplier.toString(),
       });
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/analytics/pricing-override?${params.toString()}`, {
+      const res = await fetch(`${API}/analytics/pricing-override?${params.toString()}`, {
         method: 'POST',
         headers: authHeaders,
       });
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
+        fetchDesks();
         setOverrideMessage({
           type: 'success',
           text: `Surge multiplier (${overrideMultiplier}x) active for ${overrideZone}. ${data.message || ''}`,
@@ -192,11 +194,11 @@ export default function AdminPage() {
 
     try {
       const params = new URLSearchParams({ new_role: newRole });
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/admin/users/${targetUserId}/role?${params.toString()}`, {
+      const res = await fetch(`${API}/admin/users/${targetUserId}/role?${params.toString()}`, {
         method: 'PUT',
         headers: authHeaders,
       });
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
         setUserRoleSuccess({
@@ -383,7 +385,7 @@ export default function AdminPage() {
                     Dynamic Pricing Override Panel
                   </h2>
                   <p className="text-xs text-[#64748b]">
-                    Calls <code className="font-mono">POST /analytics/pricing-override</code> to inject a surge multiplier coefficient for a workspace zone.
+                    Adjust rates for new reservations. Set the multiplier to 1 to restore standard rates.
                   </p>
                 </div>
               </div>
@@ -417,10 +419,7 @@ export default function AdminPage() {
                     onChange={e => setOverrideZone(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-[#cbd5e1] text-sm font-medium text-[#0f172a] bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
                   >
-                    <option value="Bangalore-TechHub">Bangalore-TechHub</option>
-                    <option value="Mumbai-BKC">Mumbai-BKC</option>
-                    <option value="Delhi-CyberCity">Delhi-CyberCity</option>
-                    <option value="Hyderabad-HITEC">Hyderabad-HITEC</option>
+                    {[...new Set(desks.map(d=>d.location.split(',').pop()!.trim()))].sort().map(city=><option key={city}>{city}</option>)}
                   </select>
                 </div>
 
@@ -499,16 +498,16 @@ export default function AdminPage() {
                       <tr key={desk.desk_id} className="hover:bg-[#f8fafc]/60 transition-colors">
                         <td className="py-4 px-6">
                           <p className="font-bold text-[#0f172a]">{desk.desk_id}</p>
-                          <p className="text-xs text-[#64748b]">{desk.name}</p>
+                          <p className="text-xs text-[#64748b]">{desk.location.split(',')[0]}</p>
                         </td>
                         <td className="py-4 px-6 text-sm text-[#334155]">
                           <span className="inline-flex items-center gap-1.5">
                             <MapPin size={14} className="text-[#94a3b8]" />
-                            {desk.city}
+                            {desk.location.split(',').pop()}
                           </span>
                         </td>
                         <td className="py-4 px-6 text-sm font-semibold text-[#0f172a]">
-                          ₹{desk.price}
+                          ₹{desk.base_price}
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex flex-wrap gap-1.5">
@@ -541,7 +540,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-2xl font-bold text-[#0f172a]">Admin Bookings Control</h1>
                 <p className="text-sm text-[#64748b] mt-1">
-                  Filter by exact backend status strings (<code className="font-mono">confirmed</code>, <code className="font-mono">checked_in</code>, <code className="font-mono">no_show</code>, <code className="font-mono">cancelled</code>).
+                  Review reservations by status.
                 </p>
               </div>
 
@@ -717,15 +716,6 @@ export default function AdminPage() {
                                 Set Admin
                               </button>
 
-                              {/* Test invalid role rejection per requirement */}
-                              <button
-                                disabled={updatingUserId === item.id}
-                                onClick={() => handleUpdateRole(item.id, 'manager')}
-                                title="Demonstrate backend rejection of invalid role value"
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#fef2f2] text-[#dc2626] border border-[#fecaca] hover:bg-[#fee2e2] cursor-pointer"
-                              >
-                                Test Rejection
-                              </button>
                             </div>
 
                             {/* Inline error feedback if server rejects invalid role value */}

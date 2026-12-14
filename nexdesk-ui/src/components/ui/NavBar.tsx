@@ -15,7 +15,7 @@ interface NavBarProps {
 }
 
 const NAV_LINKS = [
-  { label: 'Hot Desks', href: '/#desks' },
+  { label: 'Hot Desks', href: "/browse" },
   { label: 'How it works', href: '/how-it-works' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Cities', href: '/cities' },

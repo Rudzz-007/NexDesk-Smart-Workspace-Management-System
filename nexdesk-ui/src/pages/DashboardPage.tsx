@@ -26,7 +26,7 @@ export default function DashboardPage() {
     navigate('/login');
   };
 
-  const userName = user?.email ? user.email.split('@')[0] : 'Member';
+  const userName = user?.full_name || user?.email.split('@')[0] || 'Member';
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col">

@@ -84,7 +84,7 @@ export function SpaceCard({
       <div className="relative w-full aspect-[16/10] bg-[#f1f5f9] overflow-hidden">
         {image ? (
           <img
-            src={image}
+            src={image} onError={e=>{if(!e.currentTarget.src.endsWith('/hero-workspace.png'))e.currentTarget.src='/hero-workspace.png'}}
             alt={`${desk.location} workspace`}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
@@ -99,7 +99,7 @@ export function SpaceCard({
           {isAvailable ? (
             <Badge variant="verified" dot>
               <ShieldCheck size={11} />
-              Verified
+              Hot desk
             </Badge>
           ) : (
             <Badge variant="unavailable" dot>Maintenance</Badge>
@@ -107,7 +107,7 @@ export function SpaceCard({
         </div>
         {/* Category tag */}
         <div className="absolute top-3 right-3">
-          <Badge variant="category">Hot Desk</Badge>
+          <Badge variant="category">Session</Badge>
         </div>
       </div>
 
@@ -117,19 +117,14 @@ export function SpaceCard({
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <h3 className="text-base font-semibold text-[#0f172a] truncate">
-              {desk.desk_id}
+              {desk.location.split(',')[0]}
             </h3>
             <div className="flex items-center gap-1 mt-0.5 text-sm text-[#64748b]">
               <MapPin size={13} className="text-[#3b82f6] flex-shrink-0" />
               <span className="truncate">{desk.location}</span>
             </div>
           </div>
-          {/* Rating */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <Star size={13} className="text-[#f59e0b] fill-[#f59e0b]" />
-            <span className="text-sm font-medium text-[#334155]">{rating.toFixed(1)}</span>
-            <span className="text-xs text-[#94a3b8]">({reviewCount})</span>
-          </div>
+          <span className="text-xs text-slate-500">{desk.desk_id}</span>
         </div>
 
         {/* Amenity pills */}
@@ -141,7 +136,7 @@ export function SpaceCard({
         <div className="flex items-center justify-between mt-auto pt-3 border-t border-[#f1f5f9]">
           <div>
             <span className="text-lg font-bold text-[#0f172a]">
-              ₹{desk.base_price.toFixed(0)}
+              From ₹{desk.base_price.toFixed(0)}
             </span>
             <span className="text-xs text-[#94a3b8] ml-1">/ session</span>
           </div>

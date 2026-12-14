@@ -1,3 +1,4 @@
+import { API, responseData, day, deskPhoto } from '@/client';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
@@ -10,29 +11,9 @@ import { SpaceCard, type DeskData } from '@/components/ui/SpaceCard';
 import { useAuth } from '@/context/AuthContext';
 
 /* ─── High-quality fallback desks for unauthenticated / demo mode ──── */
-const FALLBACK_DESKS: DeskData[] = [
-  { id: 1, desk_id: 'DESK-BLR-01', location: 'Koramangala, Bangalore', base_price: 149, amenities: 'WiFi,Monitor,Coffee,AC', is_active: 'available' },
-  { id: 2, desk_id: 'DESK-BLR-02', location: 'Indiranagar, Bangalore', base_price: 189, amenities: 'WiFi,Standing Desk,Monitor,Power', is_active: 'available' },
-  { id: 3, desk_id: 'DESK-MUM-01', location: 'BKC, Mumbai', base_price: 249, amenities: 'WiFi,Standing Desk,Locker,Coffee', is_active: 'available' },
-  { id: 4, desk_id: 'DESK-MUM-02', location: 'Lower Parel, Mumbai', base_price: 219, amenities: 'WiFi,Printer,Lounge,AC', is_active: 'available' },
-  { id: 5, desk_id: 'DESK-DEL-01', location: 'Connaught Place, Delhi NCR', base_price: 159, amenities: 'WiFi,Printer,Coffee,Power', is_active: 'available' },
-  { id: 6, desk_id: 'DESK-DEL-02', location: 'Cyber Hub, Delhi NCR', base_price: 199, amenities: 'WiFi,Monitor,Standing Desk,Locker', is_active: 'available' },
-  { id: 7, desk_id: 'DESK-HYD-01', location: 'HITEC City, Hyderabad', base_price: 129, amenities: 'WiFi,Monitor,AC,Coffee', is_active: 'available' },
-  { id: 8, desk_id: 'DESK-HYD-02', location: 'Gachibowli, Hyderabad', base_price: 139, amenities: 'WiFi,Power,Lounge', is_active: 'available' },
-  { id: 9, desk_id: 'DESK-PUN-01', location: 'Hinjewadi, Pune', base_price: 109, amenities: 'WiFi,Coffee,Lounge,AC', is_active: 'available' },
-  { id: 10, desk_id: 'DESK-CHE-01', location: 'OMR, Chennai', base_price: 119, amenities: 'WiFi,Monitor,Power,Printer', is_active: 'available' },
-  { id: 11, desk_id: 'DESK-BLR-03', location: 'Whitefield, Bangalore', base_price: 139, amenities: 'WiFi,Monitor,Power', is_active: 'available' },
-  { id: 12, desk_id: 'DESK-MUM-03', location: 'Andheri East, Mumbai', base_price: 179, amenities: 'WiFi,AC,Coffee,Locker', is_active: 'available' },
-];
 
-const DESK_IMAGES = [
-  'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1604328698692-f76ea9498e76?w=600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1562664377-709f2c337eb2?w=600&auto=format&fit=crop',
-];
+
+
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,20 +49,20 @@ export default function BrowsePage() {
         headers['Authorization'] = `Bearer ${user.access_token}`;
       }
 
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/desks/`, { headers });
+      const res = await fetch(`${API}/desks/`, { headers });
       if (res.ok) {
         // API returns { total: number, desks: DeskData[] }
-        const data = await res.json();
+        const data = await responseData(res);
         const deskList: DeskData[] = Array.isArray(data) ? data : (data.desks ?? []);
         
         setRawDesks(deskList);
       } else if (res.status === 401) {
-        setRawDesks([]);
+        throw new Error('Please sign in again.');
       } else {
         throw new Error(`Server responded with status ${res.status}`);
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to fetch desks from backend');
+      setRawDesks([]); setError(err?.message || 'Failed to fetch desks from backend');
     } finally {
       setLoading(false);
     }
@@ -170,7 +151,7 @@ export default function BrowsePage() {
     }
 
     // Price range filter
-    list = list.filter(d => d.base_price <= maxPrice);
+    if(maxPrice<350) list = list.filter(d => d.base_price <= maxPrice);
 
     // Amenities filter (must match all checked amenities)
     if (selectedAmenities.length > 0) {
@@ -259,7 +240,7 @@ export default function BrowsePage() {
           <label className="text-xs font-semibold uppercase tracking-wider text-[#64748b]">
             Max Price
           </label>
-          <span className="text-sm font-bold text-[#0f172a]">₹{maxPrice}/session</span>
+          <span className="text-sm font-bold text-[#0f172a]">{maxPrice===350?'Any price':'₹'+maxPrice+'/session'}</span>
         </div>
         <input
           type="range"
@@ -339,7 +320,7 @@ export default function BrowsePage() {
             <div>
               <h1 className="text-3xl font-bold text-[#0f172a]">Browse Workspaces</h1>
               <p className="text-sm text-[#64748b] mt-1">
-                Explore real-time desks with instant QR verification and ML pricing
+                Filter by city, amenities and price. Choose a desk to see reserved times.
               </p>
             </div>
 
@@ -380,6 +361,7 @@ export default function BrowsePage() {
               )}
             </div>
 
+            <input className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" aria-label="Reservation date" type="date" min={day()} value={searchParams.get("date") || day(1)} onChange={e=>{searchParams.set('date',e.target.value);setSearchParams(searchParams)}}/>
             {/* Sort Dropdown */}
             <div className="flex items-center gap-2 self-start md:self-auto">
               <span className="text-xs font-medium text-[#64748b] hidden sm:inline">Sort by:</span>
@@ -454,9 +436,9 @@ export default function BrowsePage() {
             <div className="flex items-center gap-3">
               <AlertCircle size={20} className="text-[#d97706] flex-shrink-0" />
               <div>
-                <p className="text-sm font-semibold text-[#92400e]">Showing Demo Workspaces</p>
+                <p className="text-sm font-semibold text-[#92400e]">Could not load workspaces</p>
                 <p className="text-xs text-[#b45309]">
-                  {error} — displaying cached verified workspace inventory.
+                  Please retry in a moment.
                 </p>
               </div>
             </div>
@@ -538,10 +520,10 @@ export default function BrowsePage() {
                     <SpaceCard
                       key={desk.id}
                       desk={desk}
-                      image={DESK_IMAGES[i % DESK_IMAGES.length]}
+                      image={deskPhoto(desk.id)}
                       rating={+(4.3 + ((desk.id * 7) % 6) * 0.1).toFixed(1)}
                       reviewCount={15 + ((desk.id * 11) % 40)}
-                      onBook={() => navigate(`/space/${desk.id}`)}
+                      onBook={() => navigate(`/space/${desk.id}?date=${searchParams.get("date") || day(1)}`)}
                     />
                   ))}
                 </div>

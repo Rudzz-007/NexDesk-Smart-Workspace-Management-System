@@ -18,11 +18,11 @@ const QUICK_QUESTIONS = [
 
 const CANNED_ANSWERS: Record<string, string> = {
   book: "To book a desk, search for your preferred city on the homepage or Browse page, choose a space, select your reservation date and time window, and click 'Book Now'. If you're not logged in, you'll be redirected to authenticate first.",
-  checkin: "After booking, generate your check-in code on the Space Detail page. Scan the QR code or verify your physical presence within the 30-second window; otherwise, the system automatically auto-releases the hot desk to keep inventory open.",
-  cancel: "Yes, you can cancel any confirmed booking. Go to My Bookings on your dashboard and click 'Cancel booking'. This triggers a DELETE request to cancel your reservation instantly and updates your dashboard.",
+  checkin: "After booking, generate your check-in code on the Space Detail page. Scan the QR code or verify your physical presence within the first 30 minutes of your reservation; otherwise, the system automatically auto-releases the hot desk to keep inventory open.",
+  cancel: "Yes, you can cancel any confirmed booking. Go to My Bookings on your dashboard and click 'Cancel booking'. Cancel before your reservation begins.",
   cities: "NexDesk is active in India's top tech hubs, including Bangalore, Mumbai, Delhi NCR, Hyderabad, Pune, Chennai, Kolkata, Ahmedabad, Jaipur, Kochi, Chandigarh, and Indore.",
-  pricing: "Yes, pricing is 100% transparent with no hidden fees. NexDesk uses a Linear Regression machine learning model to calculate final rates dynamically based on surge factors, zone pricing, and amenities.",
-  support: "Our support team has been notified of your request. A representative will reach out to you via email shortly. Thank you for using NexDesk!"
+  pricing: "Yes, pricing is 100% transparent with no hidden fees. Rates depend on the desk, city and start time. Check the total before booking.",
+  support: "This automated guide cannot send messages. Contact your workspace administrator for account help."
 };
 
 export default function ChatAssistant() {
@@ -241,10 +241,10 @@ export default function ChatAssistant() {
               ))}
               <button
                 disabled={isTyping}
-                onClick={() => handleQuestionSelect('support', 'Talk to support')}
+                onClick={() => handleQuestionSelect('support', 'Account help')}
                 className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:opacity-50"
               >
-                Talk to support
+                Account help
               </button>
             </div>
           </div>

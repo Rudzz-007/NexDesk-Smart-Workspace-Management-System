@@ -1,3 +1,4 @@
+import { API, responseData, day, indiaTime } from '@/client';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -38,13 +39,13 @@ export default function DashboardOverview() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/bookings/me`, {
+      const res = await fetch(`${API}/bookings/me`, {
         headers: user?.access_token ? { Authorization: `Bearer ${user.access_token}` } : {},
       });
       if (!res.ok) {
         throw new Error(`Failed to load bookings (${res.status})`);
       }
-      const data: BookingSummary[] = await res.json();
+      const data: BookingSummary[] = await responseData(res);
       setBookings(Array.isArray(data) ? data : []);
     } catch (err: any) {
       // Offline fallback demo state so user still sees a rich UI if API is down
@@ -58,12 +59,12 @@ export default function DashboardOverview() {
     fetchBookings();
   }, [user?.access_token]);
 
-  const userName = user?.email ? user.email.split('@')[0] : 'Member';
+  const userName = user?.full_name || user?.email.split('@')[0] || 'Member';
 
   // Compute stats client-side from GET /bookings/me
   const now = new Date();
   const upcomingBookings = bookings.filter(
-    b => b.status === 'confirmed' && new Date(b.end_time) >= now
+    b => b.status === 'confirmed' && indiaTime(b.end_time) >= now
   );
   const totalBookingsCount = bookings.length;
 
@@ -205,18 +206,18 @@ export default function DashboardOverview() {
                       <div className="flex items-center gap-2">
                         <Clock size={14} className="text-[#94a3b8]" />
                         <span>
-                          {new Date(booking.start_time).toLocaleDateString('en-IN', {
+                          {indiaTime(booking.start_time).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric',
                           })}
                           {' · '}
-                          {new Date(booking.start_time).toLocaleTimeString('en-IN', {
+                          {indiaTime(booking.start_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata',
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
                           {' – '}
-                          {new Date(booking.end_time).toLocaleTimeString('en-IN', {
+                          {indiaTime(booking.end_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata',
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
@@ -224,7 +225,7 @@ export default function DashboardOverview() {
                       </div>
                       <div className="flex items-center justify-between pt-1 font-semibold text-[#0f172a]">
                         <span>Total Price:</span>
-                        <span className="text-sm text-[#3b82f6]">₹{booking.final_price.toFixed(0)}</span>
+                        <span className="text-sm text-[#3b82f6]">₹{booking.final_price.toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -236,10 +237,10 @@ export default function DashboardOverview() {
                       QR verification enabled
                     </span>
                     <Link
-                      to={`/space/${booking.desk_id}`}
+                      to={`/space/${booking.desk_id}?booking=${booking.id}`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#eff6ff] text-[#3b82f6] text-xs font-semibold hover:bg-[#dbeafe] transition-colors"
                     >
-                      Check-in Panel
+                      {booking.status === "confirmed" ? "Check-in" : "View details"}
                       <ArrowRight size={13} />
                     </Link>
                   </div>

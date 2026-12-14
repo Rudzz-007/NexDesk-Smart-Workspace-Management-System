@@ -23,15 +23,15 @@ interface FAQItem {
 const FAQ_ITEMS: FAQItem[] = [
   {
     question: "What if I'm late to check in?",
-    answer: "If you do not check in within 30 seconds of generating your check-in code, the system's Auto-Release Watchdog will automatically release your reservation, mark it as 'no_show', and open the hot desk inventory back up to other coworkers. The verification attempt will return a '410 Gone' expiration error."
+    answer: "If you miss the first 30 minutes of your reservation, the desk becomes available again."
   },
   {
     question: "Can I cancel a booking?",
-    answer: "Yes, you can cancel any confirmed booking directly from your My Bookings dashboard. Clicking 'Cancel booking' makes a DELETE request to our server, which instantly updates the booking status to 'cancelled', frees the desk, and displays a success confirmation."
+    answer: "Cancel a confirmed reservation in My Bookings before its start time."
   },
   {
     question: "How is pricing calculated?",
-    answer: "NexDesk uses machine learning algorithms (Linear Regression) to predict optimal prices. Base prices are adjusted in real-time based on local surge multipliers, workspace zones, and specific amenities. The price you see during booking is final."
+    answer: "Your rate depends on the workspace and session start time. The price is highest at 1 pm IST."
   },
   {
     question: "What cities are you currently in?",
@@ -39,7 +39,7 @@ const FAQ_ITEMS: FAQItem[] = [
   },
   {
     question: "Is pricing transparent?",
-    answer: "Absolutely. There are no hidden fees. When you select a time window and click Book Now, you see the exact final price calculated for your session, along with the ML-predicted no-show probability."
+    answer: "You can review the session price before booking and see your confirmed price in My Bookings."
   },
   {
     question: "What amenities are included with my desk?",
@@ -109,7 +109,7 @@ export default function HowItWorksPage() {
             </div>
             <h3 className="text-lg font-bold text-[#0f172a] mb-2">Book with Ease</h3>
             <p className="text-sm text-[#64748b] leading-relaxed">
-              Choose your date and time window. Our machine learning engine dynamically calculates optimal final pricing and no-show probabilities to guarantee booking integrity.
+              Choose your date and time, review the session price and confirm your booking.
             </p>
           </div>
 
@@ -123,7 +123,7 @@ export default function HowItWorksPage() {
             </div>
             <h3 className="text-lg font-bold text-[#0f172a] mb-2">Check-in via QR</h3>
             <p className="text-sm text-[#64748b] leading-relaxed">
-              Once booked, generate your secure check-in QR token. Verify physical presence by scanning the code. Note that you have a <strong>30-second verification window</strong>; otherwise, the desk is auto-released to keep the ecosystem active!
+              Open My Bookings and confirm your arrival during the first 30 minutes of the session.
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function HowItWorksPage() {
           <div className="absolute inset-0 bg-grid-pattern opacity-10 pointer-events-none" />
           <h2 className="text-xl sm:text-3xl font-black mb-4">Ready to reserve your workspace?</h2>
           <p className="text-sm sm:text-base text-blue-100 max-w-lg mx-auto mb-8 font-medium">
-            Browse our verified hot desks and lock in your ML-priced slot within seconds.
+            Browse our verified hot desks and lock in your session within seconds.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link

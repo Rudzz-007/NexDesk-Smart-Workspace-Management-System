@@ -1,10 +1,11 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useEffect, useContext, useState, useCallback, type ReactNode } from 'react';
 
 /* ── Types ──────────────────────────────────────────────────── */
 export type UserRole = 'admin' | 'employee';
 
 export interface AuthUser {
   email: string;
+  full_name?: string;
   role: UserRole;
   access_token: string;
 }
@@ -21,10 +22,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const STORAGE_KEY = 'nexdesk_auth';
 
+function remaining(user: AuthUser) {
+  try {
+    const payload = user.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
+    return Number(JSON.parse(atob(payload)).exp)*1000-Date.now()
+  } catch { return 0 }
+}
+
 function loadFromStorage(): AuthUser | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AuthUser) : null;
+    const parsed = raw && JSON.parse(raw);
+    return parsed && remaining(parsed)>0 ? parsed : null;
   } catch {
     return null;
   }
@@ -44,6 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY);
   }, []);
 
+  useEffect(()=>{
+    if (!user) return
+    const timer = window.setTimeout(logout, Math.max(0,remaining(user)))
+    return ()=>window.clearTimeout(timer)
+  },[user,logout])
+  useEffect(()=>{
+    const sync = ()=>setUser(loadFromStorage())
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[])
   return (
     <AuthContext.Provider value={{ user, isLoggedIn: !!user, login, logout }}>
       {children}

@@ -7,7 +7,7 @@ export default function DashboardProfilePage() {
 
   const userEmail = user?.email || 'user@nexdesk.com';
   const userRole = user?.role || 'employee';
-  const userName = userEmail.split('@')[0];
+  const userName = user?.full_name || userEmail.split('@')[0];
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -69,17 +69,17 @@ export default function DashboardProfilePage() {
               Primary Workspace Hub
             </label>
             <div className="px-4 py-3 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#475569]">
-              All India Enterprise Access (50+ Cities)
+              India
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748b] mb-1.5 flex items-center gap-1.5">
               <Clock size={14} className="text-[#94a3b8]" />
-              Check-in SLA Status
+              Check-in window
             </label>
             <div className="px-4 py-3 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#475569]">
-              Instant QR Gate Pass Enabled
+              First 30 minutes of your reservation
             </div>
           </div>
         </div>

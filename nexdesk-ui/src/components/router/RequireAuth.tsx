@@ -20,7 +20,7 @@ export function RequireAuth({ children, role, redirectTo = '/login' }: RequireAu
 
   // Not logged in at all → go to login
   if (!isLoggedIn) {
-    return <Navigate to={redirectTo} state={{ from: location }} replace />;
+    return <Navigate to={redirectTo+'?redirect='+encodeURIComponent(location.pathname+location.search)} state={{ from: location }} replace />;
   }
 
   // Logged in but wrong role (e.g. employee hitting /admin) → go to dashboard

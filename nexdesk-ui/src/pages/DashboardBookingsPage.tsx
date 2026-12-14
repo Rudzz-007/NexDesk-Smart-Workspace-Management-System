@@ -1,3 +1,4 @@
+import { API, responseData, day, indiaTime } from '@/client';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -19,17 +20,17 @@ export default function DashboardBookingsPage() {
   const fetchBookings = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/bookings/me`, {
+      const res = await fetch(`${API}/bookings/me`, {
         headers: user?.access_token ? { Authorization: `Bearer ${user.access_token}` } : {},
       });
       if (res.ok) {
-        const data: BookingSummary[] = await res.json();
+        const data: BookingSummary[] = await responseData(res);
         setBookings(Array.isArray(data) ? data : []);
       } else {
-        setBookings([]);
+        setActionMessage({type:'error',text:'Could not load your reservations. Please retry.'});
       }
     } catch (err: any) {
-      setBookings([]);
+      setActionMessage({type:'error',text:'Could not load your reservations. Please retry.'});
     } finally {
       setLoading(false);
     }
@@ -44,12 +45,12 @@ export default function DashboardBookingsPage() {
     setCancellingId(bookingId);
     setActionMessage(null);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/bookings/${bookingId}`, {
+      const res = await fetch(`${API}/bookings/${bookingId}`, {
         method: 'DELETE',
         headers: user?.access_token ? { Authorization: `Bearer ${user.access_token}` } : {},
       });
 
-      const data = await res.json();
+      const data = await responseData(res);
 
       if (res.ok) {
         // Use returned message & status to update UI per specification
@@ -170,7 +171,7 @@ export default function DashboardBookingsPage() {
               label: booking.status,
             };
 
-            const canCancel = booking.status !== 'cancelled' && booking.status !== 'no_show';
+            const canCancel = booking.status === 'confirmed' && indiaTime(booking.start_time) > new Date();
 
             return (
               <div
@@ -193,27 +194,22 @@ export default function DashboardBookingsPage() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-xs text-[#64748b]">
                       <span className="flex items-center gap-1">
                         <Clock size={13} className="text-[#94a3b8]" />
-                        {new Date(booking.start_time).toLocaleDateString('en-IN', {
+                        {indiaTime(booking.start_time).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',
                           day: 'numeric',
                           month: 'short',
                           year: 'numeric',
                         })}
                         {' · '}
-                        {new Date(booking.start_time).toLocaleTimeString('en-IN', {
+                        {indiaTime(booking.start_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata',
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                         {' – '}
-                        {new Date(booking.end_time).toLocaleTimeString('en-IN', {
+                        {indiaTime(booking.end_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata',
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
-                      {booking.noshow_probability > 0 && (
-                        <span className="text-[#64748b]">
-                          ML No-Show Risk: {(booking.noshow_probability * 100).toFixed(0)}%
-                        </span>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -223,16 +219,16 @@ export default function DashboardBookingsPage() {
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-[#64748b]">Total</p>
                     <p className="text-lg font-bold text-[#0f172a]">
-                      ₹{booking.final_price.toFixed(0)}
+                      ₹{booking.final_price.toFixed(2)}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <Link
-                      to={`/space/${booking.desk_id}`}
+                      to={`/space/${booking.desk_id}?booking=${booking.id}`}
                       className="px-3.5 py-2 rounded-xl bg-[#eff6ff] text-[#3b82f6] text-xs font-semibold hover:bg-[#dbeafe] transition-colors"
                     >
-                      Check-in
+                      {booking.status === "confirmed" ? "Check-in" : "View details"}
                     </Link>
 
                     {canCancel && (
