@@ -24,7 +24,6 @@ import HowItWorksPage        from '@/pages/HowItWorksPage';
 import PricingPage           from '@/pages/PricingPage';
 import CitiesPage            from '@/pages/CitiesPage';
 
-import { GoogleOAuthProvider } from '@react-oauth/google';
 
 function ScrollToTop() {
   const { key } = useLocation();
@@ -44,7 +43,6 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ''}>
       <AuthProvider>
       <BrowserRouter>
         <ScrollToTop />
@@ -99,6 +97,5 @@ export default function App() {
         </Routes>
       </BrowserRouter>
       </AuthProvider>
-    </GoogleOAuthProvider>
   );
 }

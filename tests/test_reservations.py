@@ -78,3 +78,21 @@ def test_reservations(monkeypatch):
         assert client.post("/auth/reset-password",json=new).status_code==400
         assert client.post("/auth/login",data={"username":email,"password":new["password"]}).status_code==200
         conn.execute("DELETE FROM users WHERE email=%s",(email,))
+
+def test_provider_setup(monkeypatch):
+    from app.core.config import settings
+    from app.services.mailer import mailer_service
+    from unittest.mock import Mock
+    monkeypatch.setenv("FRONTEND_URL", "https://example.com")
+    monkeypatch.setenv("BREVO_SENDER", "sender@example.com")
+    monkeypatch.setenv("BREVO_API_KEY", uuid.uuid4().hex)
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "example.apps.googleusercontent.com")
+    post = Mock(return_value=Mock(status_code=201))
+    monkeypatch.setattr("app.services.mailer.requests.post", post)
+    with TestClient(app) as client:
+        result = client.get("/auth/providers").json()
+        assert result == {"google": True, "google_client_id": settings.GOOGLE_CLIENT_ID, "recovery": True}
+    link = "https://example.com/login#reset=example"
+    mailer_service.send_recovery("person@example.com", link)
+    assert link in post.call_args.kwargs["json"]["textContent"]
+    assert post.call_args.kwargs["json"]["to"] == [{"email":"person@example.com"}]

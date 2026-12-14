@@ -89,10 +89,12 @@ async def google_auth(request: GoogleAuthRequest, db: AsyncSession = Depends(get
         import secrets
 
         # Verify token using Google's public keys
-        idinfo = id_token.verify_oauth2_token(
+        from starlette.concurrency import run_in_threadpool
+        idinfo = await run_in_threadpool(
+            id_token.verify_oauth2_token,
             request.id_token,
             google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID
+            settings.GOOGLE_CLIENT_ID.strip()
         )
 
         email = idinfo.get("email")
@@ -109,7 +111,7 @@ async def google_auth(request: GoogleAuthRequest, db: AsyncSession = Depends(get
             # Create a new user with a random unguessable password
             random_pass = secrets.token_urlsafe(32)
             hashed_pass = get_password_hash(random_pass)
-            user = User(email=email, hashed_password=hashed_pass, role="employee")
+            user = User(email=email.lower(), full_name=idinfo.get("name"), hashed_password=hashed_pass, role="employee")
             db.add(user)
             await db.commit()
             await db.refresh(user)
@@ -137,7 +139,7 @@ from app.services.mailer import mailer_service
 reset_signer = URLSafeTimedSerializer(settings.SECRET_KEY, salt="nexdesk-password-reset")
 
 def reset_ready():
-    return bool(mailer_service.smtp_username and mailer_service.smtp_password and
+    return bool((mailer_service.brevo_ready or (mailer_service.smtp_username and mailer_service.smtp_password)) and
                 os.getenv("FRONTEND_URL","").startswith("https://"))
 
 def version(user):
@@ -145,7 +147,9 @@ def version(user):
 
 @router.get("/providers")
 async def providers():
-    return {"google": bool(settings.GOOGLE_CLIENT_ID), "recovery": reset_ready()}
+    client = (settings.GOOGLE_CLIENT_ID or "").strip()
+    public_id = client if client.endswith(".apps.googleusercontent.com") else ""
+    return {"google": bool(public_id), "google_client_id": public_id, "recovery": reset_ready()}
 
 class RecoveryRequest(BaseModel):
     email: EmailStr
@@ -161,7 +165,7 @@ async def forgot_password(data: RecoveryRequest, tasks: BackgroundTasks, db: Asy
     user = await db.scalar(select(User).where(func.lower(User.email)==data.email.lower()))
     if user:
         token = reset_signer.dumps([user.id, version(user)])
-        link = os.environ["FRONTEND_URL"].rstrip("/") + "/login#reset=" + token
+        link = os.environ["FRONTEND_URL"].strip().rstrip("/") + "/login#reset=" + token
         tasks.add_task(mailer_service.send_recovery, user.email, link)
     return {"message": "If your email is registered, look for a reset link. It expires in 15 minutes."}
 

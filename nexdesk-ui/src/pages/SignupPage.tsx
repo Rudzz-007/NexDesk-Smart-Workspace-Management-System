@@ -7,14 +7,14 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { GoogleOAuthProvider, GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 
 export default function SignupPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [google, setGoogle] = useState(false)
+  const [google, setGoogle] = useState('')
   React.useEffect(() => {
-    if (import.meta.env.VITE_GOOGLE_CLIENT_ID) fetch(API+'/auth/providers').then(responseData).then(data=>setGoogle(!!data.google)).catch(()=>setGoogle(false))
+    fetch(API+'/auth/providers').then(responseData).then(data=>setGoogle(data.google_client_id || "")).catch(()=>setGoogle(''))
   }, [])
   const { login } = useAuth();
 
@@ -184,9 +184,6 @@ export default function SignupPage() {
       const data = await responseData(res);
 
       if (res.ok) {
-        // Decode JWT payload partially to get email for context
-
-        
         login({
           email: data.email,
           full_name: data.full_name, role: data.role || 'employee',
@@ -452,7 +449,7 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        {google && <>
+        {google && <GoogleOAuthProvider clientId={google}>
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-[#e2e8f0]" />
@@ -466,16 +463,14 @@ export default function SignupPage() {
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={() => setGeneralError('Google Login was cancelled or failed.')}
-            useOneTap
             shape="rectangular"
             theme="outline"
             size="large"
-            width="356" // approximately full width
             text="continue_with"
           />
         </div>
 
-        </>}
+        </GoogleOAuthProvider>}
         {/* Link to Login */}
         <div className="text-center text-sm text-[#64748b]">
           Already have a NexDesk account?{' '}

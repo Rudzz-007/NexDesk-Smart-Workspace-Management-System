@@ -1,5 +1,7 @@
 import os
 import smtplib
+import requests
+import logging
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
@@ -13,7 +15,29 @@ class MailerService:
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.sender_email = os.getenv("SMTP_SENDER", "noreply@nexdesk.com")
 
+    @property
+    def brevo_ready(self):
+        return bool(os.getenv("BREVO_API_KEY", "").strip() and "@" in os.getenv("BREVO_SENDER", ""))
+
     def send_recovery(self, recipient, link):
+        if self.brevo_ready:
+            try:
+                response = requests.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    headers={"api-key": os.environ["BREVO_API_KEY"].strip()},
+                    json={
+                        "sender": {"name": "NexDesk", "email": os.environ["BREVO_SENDER"].strip()},
+                        "to": [{"email": recipient}],
+                        "subject": "Reset your NexDesk password",
+                        "textContent": f"Open this link within 15 minutes to reset your NexDesk password:\n{link}\n\nIf you did not request this, ignore this email.",
+                    },
+                    timeout=12, allow_redirects=False,
+                )
+                if response.status_code != 201:
+                    logging.error("Recovery email rejected by provider (HTTP %s)", response.status_code)
+            except requests.RequestException:
+                logging.error("Recovery email provider unavailable")
+            return
         message = MIMEText(f"Reset your NexDesk password within 15 minutes:\n{link}\nIgnore this email if you did not request it.")
         message["Subject"] = "Reset your NexDesk password"
         message["From"] = self.sender_email
