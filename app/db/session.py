@@ -17,15 +17,9 @@ else:
         f"@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
     )
 
-engine = create_async_engine(
-    DATABASE_URL,
-    echo=False,
-    future=True,
-    pool_pre_ping=True,
-    # Disable SSL on localhost; if DATABASE_URL is set, we might need SSL depending on the host. 
-    # Usually asyncpg defaults work fine, or we can omit connect_args if not localhost.
-    connect_args={"ssl": False} if not settings.DATABASE_URL else {}
-)
+# libpq handles managed PostgreSQL SSL and channel binding options.
+driver_url = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+engine = create_async_engine(driver_url, pool_pre_ping=True, connect_args={"connect_timeout": 10})
 
 AsyncSessionLocal = sessionmaker(
     bind=engine,

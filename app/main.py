@@ -28,6 +28,12 @@ except ImportError:
 async def lifespan(app: FastAPI):
     print("[STARTUP] Bootstrapping NexDesk Backend Services...")
     
+    if os.getenv("SEED_DEMO") == "1":
+        from app.db.bootstrap import bootstrap
+        await bootstrap()
+    else:
+        from app.db.bootstrap import prepare_rates
+        await prepare_rates()
     if HAS_ML_SERVICE:
         print("[ML] Loading serialized Machine Learning models into memory...")
         predictor_service.load_models()
@@ -58,6 +64,17 @@ app.add_middleware(
 )
 
 
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError, InterfaceError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+@app.exception_handler(OperationalError)
+@app.exception_handler(InterfaceError)
+@app.exception_handler(PoolTimeout)
+@app.exception_handler(OSError)
+async def service_unavailable(request, exc):
+    return JSONResponse(status_code=503, content={"detail": "Workspace service unavailable. Please try again shortly."})
+
 # MOUNT ROUTERS
 app.include_router(auth_router)
 app.include_router(bookings_router)
@@ -73,6 +90,6 @@ async def root():
     return {
         "status": "healthy",
         "project": settings.PROJECT_NAME,
-        "database_engine": "PostgreSQL 18 (Asyncpg)",
+        "database_engine": "PostgreSQL (psycopg)",
         "ml_service_ready": HAS_ML_SERVICE
     }

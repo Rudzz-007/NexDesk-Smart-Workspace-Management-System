@@ -9,14 +9,24 @@ class BookingBase(BaseModel):
     end_time: datetime
 
 
+from app.clock import IST, now
+
 class BookingCreate(BookingBase):
+    @field_validator("start_time", "end_time", mode="before")
+    @classmethod
+    def local_time(cls, value):
+        if isinstance(value, str):
+            value = datetime.fromisoformat(value)
+        if not isinstance(value, datetime):
+            raise ValueError("Enter a valid date and time.")
+        return value.astimezone(IST).replace(tzinfo=None) if value.tzinfo else value
+
 
     @field_validator("start_time")
     @classmethod
     def validate_future_start(cls, value: datetime) -> datetime:
         """Reject bookings whose start_time has already elapsed."""
-        now = datetime.now(value.tzinfo)
-        if value < now:
+        if value < now():
             raise ValueError("Booking start time cannot be set in the past.")
         return value
 

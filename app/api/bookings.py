@@ -6,9 +6,12 @@ from sqlalchemy import select, and_
 
 from app.db.session import get_db
 from app.models.booking import Booking
+from app.models.desk import Desk
+from app.clock import now, release_missed
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingResponse
 from app.api.deps import get_current_user
+from app.api.desks import rate, city_rates
 from app.services.ml_predictor import predictor_service
 from app.services.mailer import mailer_service
 
@@ -31,18 +34,22 @@ async def create_booking(
             detail="Invalid time window: start_time must occur before end_time.",
         )
 
-    # Collision boundary checking
+    await release_missed(db)
+    desk = await db.scalar(select(Desk).where(Desk.desk_id == booking_in.desk_id).with_for_update())
+    if not desk or desk.is_active != "available":
+        raise HTTPException(422, "This desk is unavailable.")
+    # Serialize overlapping requests on the desk row.
     query = select(Booking).where(
         and_(
             Booking.desk_id == booking_in.desk_id,
-            Booking.status == "confirmed",
+            Booking.status.in_(["confirmed", "checked_in"]),
             Booking.start_time < booking_in.end_time,
             Booking.end_time > booking_in.start_time,
         )
     )
 
     result = await db.execute(query)
-    conflicting_booking = result.scalar_one_or_none()
+    conflicting_booking = result.scalars().first()
 
     if conflicting_booking:
         raise HTTPException(
@@ -51,7 +58,7 @@ async def create_booking(
         )
 
     # Compute live features using our ML service layer
-    live_price = predictor_service.predict_dynamic_price(booking_in.start_time)
+    live_price = predictor_service.predict_dynamic_price(booking_in.start_time, rate(desk, await city_rates(db)))
     live_noshow_prob = predictor_service.predict_noshow_probability(current_user.email, booking_in.start_time)
 
     new_booking = Booking(
@@ -86,6 +93,7 @@ async def get_my_bookings(
     current_user: User = Depends(get_current_user),
 ):
     """Returns all bookings that belong to the currently authenticated user, newest first."""
+    await release_missed(db)
     result = await db.execute(
         select(Booking)
         .where(Booking.user_id == current_user.id)
@@ -103,7 +111,7 @@ async def get_booking(
     current_user: User = Depends(get_current_user),
 ):
     """Returns full detail for a single booking. Owners see their own; admins see any."""
-    result = await db.execute(select(Booking).where(Booking.id == booking_id))
+    result = await db.execute(select(Booking).where(Booking.id == booking_id).with_for_update())
     booking = result.scalar_one_or_none()
 
     if not booking:
@@ -131,7 +139,7 @@ async def cancel_booking(
 ):
     """Cancels a booking. The booking owner or any admin may cancel.
     Already-cancelled or no-show bookings are rejected to prevent state corruption."""
-    result = await db.execute(select(Booking).where(Booking.id == booking_id))
+    result = await db.execute(select(Booking).where(Booking.id == booking_id).with_for_update())
     booking = result.scalar_one_or_none()
 
     if not booking:
@@ -148,14 +156,14 @@ async def cancel_booking(
         )
 
     # Guard against re-cancelling terminal states
-    terminal_statuses = {"cancelled", "no_show"}
-    if booking.status in terminal_statuses:
+    if booking.status != "confirmed" or booking.start_time <= now():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Booking is already in a terminal state: '{booking.status}'. No action taken.",
+            detail="Only confirmed reservations can be cancelled before their start time.",
         )
 
     booking.status = "cancelled"
+    booking.check_in_token = None
     await db.commit()
 
     return {

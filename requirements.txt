@@ -67,3 +67,5 @@ watchfiles==1.2.0
 websockets==16.0
 google-auth
 requests
+
+psycopg[binary]>=3.2,<4

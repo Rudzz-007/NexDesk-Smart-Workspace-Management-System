@@ -13,6 +13,16 @@ class MailerService:
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.sender_email = os.getenv("SMTP_SENDER", "noreply@nexdesk.com")
 
+    def send_recovery(self, recipient, link):
+        message = MIMEText(f"Reset your NexDesk password within 15 minutes:\n{link}\nIgnore this email if you did not request it.")
+        message["Subject"] = "Reset your NexDesk password"
+        message["From"] = self.sender_email
+        message["To"] = recipient
+        with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=12) as server:
+            server.starttls()
+            server.login(self.smtp_username, self.smtp_password)
+            server.send_message(message)
+
     def send_booking_confirmation(self, user_email: str, booking_id: int, desk_id: str, start_time: datetime):
         """Sends a structured transactional confirmation notice to the customer."""
         subject = f"✨ NexDesk Reservation Confirmed — Booking #{booking_id}"
@@ -45,11 +55,9 @@ class MailerService:
         </html>
         """
 
-        print(f"[MAILER QUEUE] Preparing outbound email broadcast thread targeting: {user_email}")
         
         # If credentials aren't initialized yet, print to standard log out to bypass connection exceptions in local testing
         if not self.smtp_username or not self.smtp_password:
-            print(f"[MAILER MOCK LOG] Outbound email targeting {user_email} sent successfully via console fallback.")
             return
 
         try:
@@ -59,7 +67,7 @@ class MailerService:
             msg["To"] = user_email
             msg.attach(MIMEText(html_content, "html"))
 
-            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
+            with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=12) as server:
                 server.starttls()
                 server.login(self.smtp_username, self.smtp_password)
                 server.sendmail(self.sender_email, user_email, msg.as_string())

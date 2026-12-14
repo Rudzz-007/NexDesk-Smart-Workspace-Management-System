@@ -18,64 +18,55 @@ from app.core.config import settings
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
-@router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def signup(
-    email: str, 
-    password: str, 
-    role: str = "employee", 
-    full_name: str | None = None,
-    company_name: str | None = None,
-    usage_type: str | None = None,
-    db: AsyncSession = Depends(get_db)
-):
-    """Registers a fresh employee or admin persona into the system after checking duplicates."""
-    # Check if the user already exists
-    result = await db.execute(select(User).where(User.email == email))
-    existing_user = result.scalar_one_or_none()
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email address is already registered in the NexDesk infrastructure."
-        )
-    
-    # Securely hash password and build database instance
-    hashed_pass = get_password_hash(password)
-    new_user = User(
-        email=email, 
-        hashed_password=hashed_pass, 
-        role=role,
-        full_name=full_name,
-        company_name=company_name,
-        usage_type=usage_type
-    )
-    
-    db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
-    
-    return {"message": "User account created successfully", "user_id": new_user.id, "email": new_user.email}
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+
+class Signup(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6)
+    full_name: str | None = None
+    company_name: str | None = None
+    usage_type: str | None = None
+
+@router.post("/signup", status_code=201)
+async def signup(data: Signup, db: AsyncSession = Depends(get_db)):
+    email = data.email.lower()
+    if len(data.password.encode()) > 72:
+        raise HTTPException(422, "Password must fit in 72 bytes.")
+    if await db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        raise HTTPException(409, "Email already registered. Please sign in.")
+    user = User(email=email, role="employee", hashed_password=get_password_hash(data.password),
+                full_name=data.full_name, company_name=data.company_name, usage_type=data.usage_type)
+    db.add(user)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "Email already registered. Please sign in.")
+    return {"user_id": user.id, "email": email}
 
 @router.post("/login")
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     """Validates user credentials against stored bcrypt values and returns a signed JWT."""
-    result = await db.execute(select(User).where(User.email == form_data.username))
+    result = await db.execute(select(User).where(func.lower(User.email) == form_data.username.strip().lower()))
     user = result.scalar_one_or_none()
-    
-    if not user or not verify_password(form_data.password, user.hashed_password):
+
+    if not user or len(form_data.password.encode()) > 72 or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or secure password profile match.",
+            detail="Incorrect email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     # Sign tokens for authenticated sessions
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(subject=user.email, expires_delta=access_token_expires)
-    
+
     return {
         "access_token": access_token,
         "token_type": "bearer",
-        "role": user.role
+        "email": user.email, "full_name": user.full_name, "role": user.role
     }
 
 from pydantic import BaseModel
@@ -99,21 +90,21 @@ async def google_auth(request: GoogleAuthRequest, db: AsyncSession = Depends(get
 
         # Verify token using Google's public keys
         idinfo = id_token.verify_oauth2_token(
-            request.id_token, 
-            google_requests.Request(), 
+            request.id_token,
+            google_requests.Request(),
             settings.GOOGLE_CLIENT_ID
         )
-        
+
         email = idinfo.get("email")
         if not email:
             raise ValueError("Token does not contain an email address")
-            
+
         if not idinfo.get("email_verified"):
             raise ValueError("Google account email is not verified.")
-            
-        result = await db.execute(select(User).where(User.email == email))
+
+        result = await db.execute(select(User).where(func.lower(User.email) == email.lower()))
         user = result.scalar_one_or_none()
-        
+
         if not user:
             # Create a new user with a random unguessable password
             random_pass = secrets.token_urlsafe(32)
@@ -122,14 +113,14 @@ async def google_auth(request: GoogleAuthRequest, db: AsyncSession = Depends(get
             db.add(user)
             await db.commit()
             await db.refresh(user)
-            
+
         access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(subject=user.email, expires_delta=access_token_expires)
-        
+
         return {
             "access_token": access_token,
             "token_type": "bearer",
-            "role": user.role
+            "email": user.email, "full_name": user.full_name, "role": user.role
         }
 
     except ValueError as e:
@@ -138,25 +129,54 @@ async def google_auth(request: GoogleAuthRequest, db: AsyncSession = Depends(get
             detail=f"Invalid Google ID token: {str(e)}"
         )
 
-class ForgotPasswordRequest(BaseModel):
-    email: str
+from fastapi import BackgroundTasks
+from itsdangerous import URLSafeTimedSerializer, BadData
+import hashlib
+from app.services.mailer import mailer_service
+
+reset_signer = URLSafeTimedSerializer(settings.SECRET_KEY, salt="nexdesk-password-reset")
+
+def reset_ready():
+    return bool(mailer_service.smtp_username and mailer_service.smtp_password and
+                os.getenv("FRONTEND_URL","").startswith("https://"))
+
+def version(user):
+    return hashlib.sha256(user.hashed_password.encode()).hexdigest()
+
+@router.get("/providers")
+async def providers():
+    return {"google": bool(settings.GOOGLE_CLIENT_ID), "recovery": reset_ready()}
+
+class RecoveryRequest(BaseModel):
+    email: EmailStr
+
+class ResetRequest(BaseModel):
+    token: str
+    password: str = Field(min_length=6)
 
 @router.post("/forgot-password")
-async def forgot_password(request: ForgotPasswordRequest, db: AsyncSession = Depends(get_db)):
-    """
-    Handles forgot password requests securely by returning a generic message regardless 
-    of whether the email exists, preventing user enumeration attacks.
-    """
-    # 1. Look up the user
-    result = await db.execute(select(User).where(User.email == request.email.strip()))
-    user = result.scalar_one_or_none()
-    
-    # 2. Only if the user exists, we would actually trigger the reset email behind the scenes.
+async def forgot_password(data: RecoveryRequest, tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
+    if not reset_ready():
+        raise HTTPException(503, "Email recovery is not configured. Contact your workspace administrator.")
+    user = await db.scalar(select(User).where(func.lower(User.email)==data.email.lower()))
     if user:
-        # TODO: Integrate real email sending logic here (e.g. via Celery/SendGrid)
-        # For now, we simulate sending the email securely.
-        print(f"SECURITY EVENT: Password reset token generated for valid user {user.email}")
-        pass
-    
-    # 3. Always return the exact same generic response.
-    return {"message": "If an account exists with this email, a reset link has been sent."}
+        token = reset_signer.dumps([user.id, version(user)])
+        link = os.environ["FRONTEND_URL"].rstrip("/") + "/login#reset=" + token
+        tasks.add_task(mailer_service.send_recovery, user.email, link)
+    return {"message": "If your email is registered, look for a reset link. It expires in 15 minutes."}
+
+@router.post("/reset-password")
+async def reset_password(data: ResetRequest, db: AsyncSession = Depends(get_db)):
+    invalid = HTTPException(400, "This reset link is invalid or expired. Request another one.")
+    try:
+        uid, fingerprint = reset_signer.loads(data.token, max_age=900)
+    except BadData:
+        raise invalid
+    user = await db.scalar(select(User).where(User.id == uid).with_for_update())
+    if not user or version(user) != fingerprint:
+        raise invalid
+    if len(data.password.encode()) > 72:
+        raise HTTPException(422, "Password must fit in 72 bytes.")
+    user.hashed_password = get_password_hash(data.password)
+    await db.commit()
+    return {"message":"Password changed. Sign in with your new password."}

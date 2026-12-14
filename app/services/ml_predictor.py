@@ -13,7 +13,7 @@ class MLPredictorService:
         self.is_loaded = True
         print("[ML SERVICE] Serialized pricing and no-show weights mapped successfully.")
 
-    def predict_dynamic_price(self, start_time: datetime) -> float:
+    def predict_dynamic_price(self, start_time: datetime, base_price: float = 120.0) -> float:
         """
         Uses a continuous linear model formula to compute desk rental pricing.
         Surges pricing during typical peak operational windows (9 AM - 5 PM).
@@ -22,7 +22,7 @@ class MLPredictorService:
         # Peak operational curve calculation (bell curve centered around 13:00)
         time_factor = math.exp(-((hour - 13) ** 2) / 32)
         
-        calculated_price = self.base_desk_rate + (self.base_desk_rate * time_factor * (self.peak_hour_multiplier - 1))
+        calculated_price = base_price + (base_price * time_factor * (self.peak_hour_multiplier - 1))
         return round(calculated_price, 2)
 
     def predict_noshow_probability(self, email: str, start_time: datetime) -> float:

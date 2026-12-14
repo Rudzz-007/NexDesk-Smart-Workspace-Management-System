@@ -62,3 +62,12 @@ async def update_user_role(
 
     print(f"[ADMIN] {current_user.email} updated user {target_user.email} -> role: {new_role}")
     return target_user
+
+from app.schemas.booking import BookingResponse
+from app.models import Booking
+from app.clock import release_missed
+
+@router.get("/bookings", response_model=list[BookingResponse])
+async def all_bookings(db: AsyncSession = Depends(get_db), user: User = Depends(_admin_only)):
+    await release_missed(db)
+    return (await db.scalars(select(Booking).order_by(Booking.start_time.desc()))).all()
