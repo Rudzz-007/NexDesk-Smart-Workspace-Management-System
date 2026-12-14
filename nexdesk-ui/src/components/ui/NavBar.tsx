@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ChevronDown, Building2 } from 'lucide-react';
@@ -94,6 +95,7 @@ export function NavBar({
         </ul>
 
         {/* ── Desktop CTA ───────────────────────────────────── */}
+        <div className="flex items-center gap-3"><ThemeToggle />
         <div className="hidden md:flex items-center gap-3">
           {isLoggedIn ? (
             /* Logged-in user menu */
@@ -165,6 +167,7 @@ export function NavBar({
         >
           {mobileOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
+        </div>
       </nav>
 
       {/* ── Mobile drawer ────────────────────────────────────── */}

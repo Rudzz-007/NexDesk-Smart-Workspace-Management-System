@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 
@@ -12,7 +13,7 @@ export function AuthLayout() {
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col">
       {/* Minimal header — just the logo, no nav */}
-      <header className="flex-shrink-0 px-6 py-5">
+      <header className="flex-shrink-0 px-6 py-5 flex justify-between items-center">
         <Link
           to="/"
           className="inline-flex items-center gap-2 group hover-lift"
@@ -25,6 +26,7 @@ export function AuthLayout() {
             Nex<span className="text-[#3b82f6]">Desk</span>
           </span>
         </Link>
+        <ThemeToggle />
       </header>
 
       {/* Auth card area — vertically + horizontally centered */}

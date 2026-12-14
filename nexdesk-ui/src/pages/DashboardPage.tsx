@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -55,6 +56,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#f1f5f9] text-xs font-medium text-[#334155]">
               <span className="w-2 h-2 rounded-full bg-[#10b981]" />
               <span>{user?.email || 'user@nexdesk.com'}</span>

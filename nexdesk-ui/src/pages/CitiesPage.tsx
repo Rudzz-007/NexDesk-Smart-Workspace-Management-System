@@ -1,4 +1,4 @@
-import { API, photos } from '@/client';
+import { API } from '@/client';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Building2, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react';
@@ -11,6 +11,7 @@ interface CityInfo {
   name: string;
   region: string;
   image: string;
+  landmark: string;
   description?: string;
 }
 
@@ -18,73 +19,85 @@ const CITIES_INFO: CityInfo[] = [
   {
     name: 'Bangalore',
     region: 'Karnataka • Silicon Valley of India',
-    image: photos[2],
+    image: '/cities/Bangalore.webp',
+    landmark: 'Bangalore Palace',
     description: 'Prime tech parks & startup hubs across Koramangala, HSR Layout, and Outer Ring Road.',
   },
   {
     name: 'Mumbai',
     region: 'Maharashtra • Financial Capital',
-    image: photos[0],
+    image: '/cities/Mumbai.webp',
+    landmark: 'Gateway of India',
     description: 'Executive workspaces across BKC, Lower Parel, Powai, and Andheri tech corridors.',
   },
   {
     name: 'Delhi NCR',
     region: 'National Capital Region',
-    image: photos[1],
+    image: '/cities/New_Delhi.webp',
+    landmark: 'Rashtrapati Bhavan',
     description: 'Corporate suites across Gurgaon Cyber City, Noida Sector 62, and South Delhi.',
   },
   {
     name: 'Hyderabad',
     region: 'Telangana • HITEC City Corridor',
-    image: photos[5],
+    image: '/cities/Hyderabad.webp',
+    landmark: 'Charminar',
     description: 'Modern hot desks across HITEC City, Gachibowli, and Jubilee Hills IT districts.',
   },
   {
     name: 'Pune',
     region: 'Maharashtra • Oxford of the East',
-    image: photos[3],
+    image: '/cities/Pune.webp',
+    landmark: 'Shaniwar Wada',
     description: 'Vibrant coworking environments in Hinjewadi, Baner, Viman Nagar, and Kalyani Nagar.',
   },
   {
     name: 'Chennai',
     region: 'Tamil Nadu • SaaS Capital',
-    image: photos[4],
+    image: '/cities/Chennai.webp',
+    landmark: 'Chennai Central',
     description: 'High-speed workspaces along OMR IT Corridor, Guindy, and T. Nagar.',
   },
   {
     name: 'Kolkata',
     region: 'West Bengal • Cultural & Tech Hub',
-    image: photos[2],
+    image: '/cities/Kolkata.webp',
+    landmark: 'Kolkata Maidan',
     description: 'Collaborative workspaces across Salt Lake Sector V and New Town tech corridors.',
   },
   {
     name: 'Ahmedabad',
     region: 'Gujarat • GIFT City & Commerce Corridor',
-    image: photos[0],
+    image: '/cities/Ahmedabad.webp',
+    landmark: 'Atal Bridge',
     description: 'Emerging financial & corporate centers across SG Highway and Satellite.',
   },
   {
     name: 'Jaipur',
     region: 'Rajasthan • Pink City Corridor',
-    image: photos[1],
+    image: '/cities/Jaipur.webp',
+    landmark: 'Hawa Mahal',
     description: 'Creative and entrepreneurial workspaces across Malviya Nagar and C-Scheme.',
   },
   {
     name: 'Kochi',
     region: 'Kerala • SmartCity & Infopark',
-    image: photos[5],
+    image: '/cities/Kochi.webp',
+    landmark: 'Chinese fishing nets at sunset',
     description: 'Tech hubs overlooking waterways and IT campuses in Kakkanad.',
   },
   {
     name: 'Chandigarh',
     region: 'Punjab & Haryana • IT Park Corridor',
-    image: photos[3],
+    image: '/cities/Chandigarh.webp',
+    landmark: 'Open Hand Monument',
     description: 'Structured, planned workspace environments in Rajiv Gandhi Chandigarh IT Park.',
   },
   {
     name: 'Indore',
     region: 'Madhya Pradesh • Super Corridor Hub',
-    image: photos[4],
+    image: '/cities/Indore.webp',
+    landmark: 'Rajwada Palace',
     description: 'Fast-growing commercial centers across Vijay Nagar and Super Corridor.',
   },
 ];
@@ -187,10 +200,10 @@ export default function CitiesPage() {
                   <div className="relative h-48 w-full overflow-hidden bg-slate-100">
                     <img
                       src={city.image}
-                      alt="" loading="lazy"
+                      alt={city.landmark} loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
                     
                     {/* Badge placement */}
                     <div className="absolute top-3.5 right-3.5 z-10">
@@ -206,7 +219,7 @@ export default function CitiesPage() {
                     </div>
 
                     <div className="absolute bottom-3.5 left-3.5 right-3.5 z-10 text-white">
-                      <h3 className="text-xl font-black tracking-tight flex items-center justify-between">
+                      <h3 className="text-white text-xl font-black tracking-tight flex items-center justify-between">
                         <span className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
                             <CityLandmarkIcon city={city.name} className="w-4 h-4 text-[#3b82f6]" />
@@ -215,7 +228,7 @@ export default function CitiesPage() {
                         </span>
                         <ArrowRight size={18} className="opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#3b82f6] bg-white rounded-full p-0.5" />
                       </h3>
-                      <p className="text-xs text-slate-200 font-medium mt-1 truncate">
+                      <p className="text-xs text-white font-medium mt-1 truncate">
                         {city.region}
                       </p>
                     </div>
@@ -237,6 +250,24 @@ export default function CitiesPage() {
             })}
           </div>
         )}
+        <details className="mt-8 text-sm text-slate-600">
+          <summary className="cursor-pointer">City photography credits</summary>
+          <p className="my-3">Images from Wikimedia Commons, resized to WebP and cropped for the cards. Each image retains its linked license.</p>
+          <ul className="space-y-2">
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Bangalore_palace_IMG_20121230_154849.jpg">Bangalore Palace</a> · C.arunrathnakumar · <a className="underline" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_30_Gateway_of_India.jpg">Gateway of India</a> · A.Savin · <a className="underline" href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Forecourt%2C_Rashtrapati_Bhavan_-_1.jpg">Rashtrapati Bhavan</a> · Ronakshah1990 · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Charminar-Pride_of_Hyderabad.jpg">Charminar</a> · Gopikrishna Narla · <a className="underline" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Shanivar_Wada%2CPune.jpg">Shaniwar Wada</a> · Rohan Sandeep Pawar · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Chennai_Central.jpg">Chennai Central</a> · jamal haider from india · <a className="underline" href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Kolkata_maidan.jpg">Kolkata Maidan</a> · NalGup20 · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Atal_Pedestrian_Bridge_at_Night.jpg">Atal Bridge</a> · KartikMistry · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:East_facade_Hawa_Mahal_Jaipur_from_ground_level_%28July_2022%29_-_img_01.jpg">Hawa Mahal</a> · Chainwit. · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:07.10.2007_Sunset_at_Kochi-Fishernets.jpg">Chinese fishing nets at sunset</a> · Kno-Biesdorf · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Open_Hand_monument%2C_Chandigarh.jpg">Open Hand Monument</a> · Raakesh Blokhra · <a className="underline" href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
+            <li><a className="underline" href="https://commons.wikimedia.org/wiki/File:Indore_Rajwada01.jpg">Rajwada Palace</a> · DeepakNigam · <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          </ul>
+        </details>
       </section>
     </div>
   );
